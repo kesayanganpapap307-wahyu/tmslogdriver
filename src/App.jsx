@@ -1,5 +1,13 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import { supabase, supabaseConfigured } from './lib/supabase.js';
+import {
+  mapNotificationToDb,
+  mapShipmentFromDb,
+  mapShipmentPatchToDb,
+  SHIPMENT_PROOFS_BUCKET,
+  supabase,
+  supabaseConfigured,
+  uploadShipmentProof
+} from './lib/supabase.js';
 
 // ============================================================================
 // KOMPONEN IKON SVG MANDIRI (Mencegah error import eksternal / layar putih)
@@ -199,212 +207,6 @@ const Icon = ({ name, className = 'w-4 h-4' }) => {
   }
 };
 
-// ============================================================================
-// DATA AWAL SUPIR & SHIPMENT (SESUAI DOKUMEN PT. CARITA UFUK TIMUR -> PT PKP)
-// ============================================================================
-// Tahap:
-// 1 = Order Muat Dijadwalkan (Giliran Supir ajukan UJ)
-// 2 = UJ Diajukan (Giliran Admin/Kasir cairkan UJ)
-// 3 = UJ Cair (Giliran Supir timbang kosong & isi pabrik + foto struk)
-// 4 = Dalam Perjalanan (Giliran Supir input timbang bongkar tujuan + foto struk)
-// 5 = Bukti Bongkar Terkirim (Giliran Admin verifikasi masuk invoice)
-// 6 = Selesai & Masuk Invoice
-const INITIAL_SHIPMENTS = [
-  {
-    id: 'SHP-001',
-    orderCode: 'ORD-2026-1201',
-    customer: 'PT. Carita Ufuk Timur',
-    plateNumber: 'BG 8374 ON',
-    driverName: 'Pak Dedi',
-    driverPhone: '0812-7890-1122',
-    routeId: 'RT-01',
-    destination: 'PT PKP',
-    cargo: 'Wood Chip',
-    ratePerKg: 190,
-    stage: 1,
-    scheduleDate: '06 Des 2026',
-    ujSolar: 850000,
-    ujSupir: 650000,
-    ujStatus: 'Belum Diajukan',
-    taraWeight: null,
-    brutoWeight: null,
-    nettoMuat: null,
-    sjNumber: null,
-    loadDate: null,
-    originPhoto: null,
-    nettoBongkar: null,
-    qcDeductionPct: 3.5,
-    unloadDate: null,
-    unloadPhoto: null,
-    incident: null
-  },
-  {
-    id: 'SHP-002',
-    orderCode: 'ORD-2026-1201',
-    customer: 'PT. Carita Ufuk Timur',
-    plateNumber: 'BG 8894 OG',
-    driverName: 'Pak Hendra',
-    driverPhone: '0813-6655-4433',
-    routeId: 'RT-01',
-    destination: 'PT PKP',
-    cargo: 'Wood Chip',
-    ratePerKg: 190,
-    stage: 2,
-    scheduleDate: '06 Des 2026',
-    ujSolar: 850000,
-    ujSupir: 650000,
-    ujStatus: 'Menunggu Approval Admin',
-    taraWeight: null,
-    brutoWeight: null,
-    nettoMuat: null,
-    sjNumber: null,
-    loadDate: null,
-    originPhoto: null,
-    nettoBongkar: null,
-    qcDeductionPct: 3.5,
-    unloadDate: null,
-    unloadPhoto: null,
-    incident: null
-  },
-  {
-    id: 'SHP-003',
-    orderCode: 'ORD-2026-1201',
-    customer: 'PT. Carita Ufuk Timur',
-    plateNumber: 'BG 8895 OG',
-    driverName: 'Pak Budi',
-    driverPhone: '0852-9988-7766',
-    routeId: 'RT-01',
-    destination: 'PT PKP',
-    cargo: 'Wood Chip',
-    ratePerKg: 190,
-    stage: 3,
-    scheduleDate: '06 Des 2026',
-    ujSolar: 850000,
-    ujSupir: 650000,
-    ujStatus: 'Dicairkan',
-    taraWeight: 7420,
-    brutoWeight: null,
-    nettoMuat: null,
-    sjNumber: null,
-    loadDate: '6-Des',
-    originPhoto: null,
-    nettoBongkar: null,
-    qcDeductionPct: 3.5,
-    unloadDate: null,
-    unloadPhoto: null,
-    incident: null
-  },
-  {
-    id: 'SHP-004',
-    orderCode: 'ORD-2026-1201',
-    customer: 'PT. Carita Ufuk Timur',
-    plateNumber: 'BG 8702 DR',
-    driverName: 'Pak Agus',
-    driverPhone: '0821-3344-5566',
-    routeId: 'RT-01',
-    destination: 'PT PKP',
-    cargo: 'Wood Chip',
-    ratePerKg: 190,
-    stage: 4,
-    scheduleDate: '06 Des 2026',
-    ujSolar: 850000,
-    ujSupir: 650000,
-    ujStatus: 'Dicairkan',
-    taraWeight: 7350,
-    brutoWeight: 22300,
-    nettoMuat: 14950,
-    sjNumber: 'SJ/EPI/2612/089',
-    loadDate: '6-Des',
-    originPhoto: 'struk_timbang_pabrik_BG8702DR.jpg',
-    nettoBongkar: null,
-    qcDeductionPct: 3.5,
-    unloadDate: null,
-    unloadPhoto: null,
-    incident: null
-  },
-  {
-    id: 'SHP-005',
-    orderCode: 'ORD-2026-1201',
-    customer: 'PT. Carita Ufuk Timur',
-    plateNumber: 'BG 8374 ON',
-    driverName: 'Pak Dedi',
-    driverPhone: '0812-7890-1122',
-    routeId: 'RT-01',
-    destination: 'PT PKP',
-    cargo: 'Wood Chip',
-    ratePerKg: 190,
-    stage: 5,
-    scheduleDate: '05 Des 2026',
-    ujSolar: 850000,
-    ujSupir: 650000,
-    ujStatus: 'Dicairkan',
-    taraWeight: 7400,
-    brutoWeight: 22350,
-    nettoMuat: 14950,
-    sjNumber: 'SJ/EPI/2612/084',
-    loadDate: '5-Des',
-    originPhoto: 'struk_timbang_pabrik_084.jpg',
-    nettoBongkar: 14094,
-    qcDeductionPct: 3,
-    unloadDate: '6-Des',
-    unloadPhoto: 'struk_bongkar_PKP_8374ON.jpg',
-    incident: null
-  },
-  {
-    id: 'SHP-006',
-    orderCode: 'ORD-2026-1201',
-    customer: 'PT. Carita Ufuk Timur',
-    plateNumber: 'BG 8702 DR',
-    driverName: 'Pak Agus',
-    driverPhone: '0821-3344-5566',
-    routeId: 'RT-01',
-    destination: 'PT PKP',
-    cargo: 'Wood Chip',
-    ratePerKg: 190,
-    stage: 6,
-    scheduleDate: '05 Des 2026',
-    ujSolar: 850000,
-    ujSupir: 650000,
-    ujStatus: 'Dicairkan',
-    taraWeight: 7350,
-    brutoWeight: 21330,
-    nettoMuat: 13980,
-    sjNumber: 'SJ/EPI/2612/085',
-    loadDate: '5-Des',
-    originPhoto: 'struk_timbang_pabrik_085.jpg',
-    nettoBongkar: 13278,
-    qcDeductionPct: 3.5,
-    unloadDate: '6-Des',
-    unloadPhoto: 'struk_bongkar_PKP_8702DR.jpg',
-    incident: null
-  }
-];
-
-const INITIAL_NOTIFICATIONS = [
-  {
-    id: 'NTF-001',
-    targetRole: 'admin',
-    targetPlate: 'BG 8894 OG',
-    targetLabel: 'Push ke Admin & Kasir',
-    title: 'Pengajuan UJ Borongan Baru',
-    message: 'Pak Hendra (BG 8894 OG) mengajukan UJ Rp 1.500.000 untuk rute PT PKP.',
-    timestamp: '08:15 WIB',
-    category: 'INFO',
-    read: false
-  },
-  {
-    id: 'NTF-002',
-    targetRole: 'driver',
-    targetPlate: 'BG 8895 OG',
-    targetLabel: 'Push ke HP Supir: Pak Budi (BG 8895 OG)',
-    title: 'Uang Jalan Borongan Cair',
-    message: 'UJ Rp 1.500.000 telah dicairkan. Silakan masuk timbangan pabrik asal.',
-    timestamp: '07:45 WIB',
-    category: 'SUCCESS',
-    read: true
-  }
-];
-
 const formatRupiah = (val) => 'Rp ' + Number(val || 0).toLocaleString('id-ID');
 const formatNumber = (val) => Number(val || 0).toLocaleString('id-ID');
 const toE164IndonesianPhone = (value) => {
@@ -422,15 +224,11 @@ const driverFromAuthUser = (user) => {
   const metadata = user?.app_metadata || {};
   if (metadata.role !== 'driver' || !metadata.driver_profile_id) return null;
   const phone = metadata.phone || user.phone || '';
-  const assignedShipment = INITIAL_SHIPMENTS.find(
-    (shipment) =>
-      normalizePhoneForMatch(shipment.driverPhone) === normalizePhoneForMatch(phone)
-  );
   return {
     id: metadata.driver_profile_id,
     name: metadata.driver_name || 'Supir',
     phone,
-    plate: assignedShipment?.plateNumber || ''
+    plate: ''
   };
 };
 
@@ -449,7 +247,9 @@ export default function App() {
   const [driverTab, setDriverTab] = useState('tugas'); // 'tugas' | 'riwayat'
 
   // Data Transaksi Armada
-  const [shipments, setShipments] = useState(INITIAL_SHIPMENTS);
+  const [shipments, setShipments] = useState([]);
+  const [shipmentsLoading, setShipmentsLoading] = useState(false);
+  const [shipmentsError, setShipmentsError] = useState('');
 
   // Form inline untuk Mode Supir (keyed by shipment.id)
   const [driverForms, setDriverForms] = useState({});
@@ -458,7 +258,7 @@ export default function App() {
   const [pushBannerEnabled, setPushBannerEnabled] = useState(true);
   const [activePushBanner, setActivePushBanner] = useState(null);
   const [showNotificationLog, setShowNotificationLog] = useState(false);
-  const [notificationLogs, setNotificationLogs] = useState(INITIAL_NOTIFICATIONS);
+  const [notificationLogs, setNotificationLogs] = useState([]);
 
   // Toast kecil bawah
   const [toast, setToast] = useState(null);
@@ -476,6 +276,7 @@ export default function App() {
         if (isMounted) {
           setAuthenticatedDriver(null);
           setSelectedDriverPlate('');
+          setShipments([]);
         }
         return;
       }
@@ -486,6 +287,7 @@ export default function App() {
           setLoginError('Akun ini bukan akun driver yang dibuat oleh aplikasi admin.');
           setAuthenticatedDriver(null);
           setSelectedDriverPlate('');
+          setShipments([]);
         }
         await supabase.auth.signOut();
         return;
@@ -516,6 +318,9 @@ export default function App() {
       if (event === 'SIGNED_OUT' && isMounted) {
         setAuthenticatedDriver(null);
         setSelectedDriverPlate('');
+        setShipments([]);
+        setShipmentsError('');
+        setShipmentsLoading(false);
         setAuthLoading(false);
       }
     });
@@ -525,6 +330,67 @@ export default function App() {
       authListener.subscription.unsubscribe();
     };
   }, []);
+
+  useEffect(() => {
+    if (!supabase || !authenticatedDriver) return undefined;
+
+    let active = true;
+    const matchesDriver = (row) =>
+      normalizePhoneForMatch(row?.driver_phone) ===
+      normalizePhoneForMatch(authenticatedDriver.phone);
+
+    const loadShipments = async () => {
+      setShipmentsLoading(true);
+      setShipmentsError('');
+      const { data, error } = await supabase.rpc('get_driver_shipments');
+      if (!active) return;
+      if (error) {
+        setShipments([]);
+        setShipmentsError(
+          'Tugas belum dapat dimuat dari Supabase. Pastikan kebijakan akses driver sudah dipasang.'
+        );
+      } else {
+        const rows = (data || []).map(mapShipmentFromDb);
+        setShipments(rows);
+        setSelectedDriverPlate(rows[0]?.plateNumber || '');
+      }
+      setShipmentsLoading(false);
+    };
+
+    loadShipments().catch(() => {
+      if (active) {
+        setShipmentsLoading(false);
+        setShipmentsError('Koneksi ke data tugas Supabase gagal. Coba muat ulang aplikasi.');
+      }
+    });
+
+    const channel = supabase
+      .channel(`driver-shipments-${authenticatedDriver.id}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'shipments' }, (payload) => {
+        if (payload.eventType === 'DELETE') {
+          setShipments((current) => current.filter((row) => row.id !== payload.old.id));
+          return;
+        }
+        if (!matchesDriver(payload.new)) return;
+        const row = mapShipmentFromDb(payload.new);
+        setShipments((current) => {
+          const exists = current.some((item) => item.id === row.id);
+          if (payload.eventType === 'INSERT') {
+            return exists ? current : [row, ...current];
+          }
+          return exists
+            ? current.map((item) => (item.id === row.id ? row : item))
+            : [row, ...current];
+        });
+        setSelectedDriverPlate((current) => current || row.plateNumber);
+      })
+      .subscribe();
+
+    return () => {
+      active = false;
+      supabase.removeChannel(channel);
+    };
+  }, [authenticatedDriver?.id, authenticatedDriver?.phone]);
 
   useEffect(() => {
     const checkStandalone =
@@ -576,8 +442,10 @@ export default function App() {
     handlingType: 'Butuh Transfer Dana Darurat',
     costAmount: 850000,
     notes: 'Ban belakang kanan pecah, sedang bongkar di bengkel ban terdekat.',
-    damagePhotoName: 'foto_ban_pecah.jpg',
-    receiptPhotoName: 'nota_bengkel_ban.jpg'
+    damagePhotoName: '',
+    damagePhotoFile: null,
+    receiptPhotoName: '',
+    receiptPhotoFile: null
   });
 
   // ==========================================================================
@@ -634,6 +502,9 @@ export default function App() {
     }
     setAuthenticatedDriver(null);
     setSelectedDriverPlate('');
+    setShipments([]);
+    setShipmentsError('');
+    setShipmentsLoading(false);
     setDriverTab('tugas');
     setLoginPhone('');
     setLoginPassword('');
@@ -668,6 +539,20 @@ export default function App() {
     };
 
     setNotificationLogs((prev) => [newItem, ...prev]);
+    if (targetRole === 'admin' && supabase) {
+      supabase
+        .from('notifications')
+        .insert(mapNotificationToDb(newItem))
+        .then(({ error }) => {
+          if (error) {
+            triggerToast(
+              'Notifikasi Admin Gagal Terkirim',
+              'Perubahan tugas sudah disimpan, tetapi pemberitahuan admin gagal dikirim.',
+              'rose'
+            );
+          }
+        });
+    }
     if (pushBannerEnabled) {
       setActivePushBanner(newItem);
     }
@@ -680,7 +565,7 @@ export default function App() {
     setActivePushBanner(null);
     setShowNotificationLog(false);
 
-    if (notif.targetPlate === authenticatedDriver?.plate) {
+    if (shipments.some((shipment) => shipment.plateNumber === notif.targetPlate)) {
       setSelectedDriverPlate(notif.targetPlate);
     }
     setDriverTab('tugas');
@@ -694,22 +579,18 @@ export default function App() {
   // ==========================================================================
   // DATA DERIVED / KPI CALCULATIONS
   // ==========================================================================
-  const activeDriverAccount = authenticatedDriver;
+  const activeDriverAccount = authenticatedDriver
+    ? { ...authenticatedDriver, plate: selectedDriverPlate || authenticatedDriver.plate }
+    : null;
 
   const driverActiveTasks = useMemo(
-    () =>
-      shipments.filter(
-        (s) => s.plateNumber === selectedDriverPlate && s.stage < 6
-      ),
-    [shipments, selectedDriverPlate]
+    () => shipments.filter((shipment) => shipment.stage < 6),
+    [shipments]
   );
 
   const driverCompletedTasks = useMemo(
-    () =>
-      shipments.filter(
-        (s) => s.plateNumber === selectedDriverPlate && s.stage === 6
-      ),
-    [shipments, selectedDriverPlate]
+    () => shipments.filter((shipment) => shipment.stage === 6),
+    [shipments]
   );
 
   // ==========================================================================
@@ -725,18 +606,89 @@ export default function App() {
     }));
   };
 
+  const saveShipmentPatch = async (shipment, patch) => {
+    if (!supabase || !authenticatedDriver) return false;
+    try {
+      const { data, error } = await supabase
+        .from('shipments')
+        .update(mapShipmentPatchToDb(patch))
+        .eq('id', shipment.id)
+        .select('*')
+        .maybeSingle();
+
+      if (error || !data) throw error || new Error('No shipment row returned');
+
+      const savedShipment = mapShipmentFromDb(data);
+      setShipments((current) =>
+        current.map((item) => (item.id === savedShipment.id ? savedShipment : item))
+      );
+      return savedShipment;
+    } catch {
+      triggerToast(
+        'Gagal Menyimpan Tugas',
+        'Perubahan belum tersimpan ke server. Periksa koneksi dan hak akses, lalu coba lagi.',
+        'rose'
+      );
+      return false;
+    }
+  };
+
+  const uploadShipmentProofs = async (shipment, proofs) => {
+    const paths = {};
+    const newlyUploadedPaths = [];
+    const cleanup = async () => {
+      if (newlyUploadedPaths.length) {
+        await supabase.storage
+          .from(SHIPMENT_PROOFS_BUCKET)
+          .remove(newlyUploadedPaths);
+      }
+    };
+
+    try {
+      for (const proof of proofs) {
+        if (proof.file) {
+          const path = await uploadShipmentProof({
+            file: proof.file,
+            driverProfileId: authenticatedDriver.id,
+            shipmentId: shipment.id,
+            kind: proof.kind
+          });
+          paths[proof.key] = path;
+          newlyUploadedPaths.push(path);
+        } else if (
+          proof.existingPath?.startsWith(
+            `${authenticatedDriver.id}/${shipment.id}/`
+          )
+        ) {
+          paths[proof.key] = proof.existingPath;
+        } else if (proof.required === false) {
+          paths[proof.key] = null;
+        } else {
+          throw new Error(`Pilih ${proof.label} sebelum mengirim data.`);
+        }
+      }
+      return { paths, cleanup };
+    } catch (error) {
+      await cleanup().catch(() => {});
+      triggerToast(
+        'Gagal Upload Bukti Foto',
+        error?.message || 'Foto tidak berhasil diunggah. Coba pilih ulang.',
+        'rose'
+      );
+      return null;
+    }
+  };
+
   // Tahap 1 -> 2: Supir mengajukan Uang Jalan Borongan
-  const handleDriverRequestUJ = (shipmentId) => {
+  const handleDriverRequestUJ = async (shipmentId) => {
     const target = shipments.find((s) => s.id === shipmentId);
     if (!target) return;
 
-    setShipments((prev) =>
-      prev.map((s) =>
-        s.id === shipmentId
-          ? { ...s, stage: 2, ujStatus: 'Menunggu Approval Admin' }
-          : s
-      )
-    );
+    const saved = await saveShipmentPatch(target, {
+      stage: 2,
+      ujStatus: 'Menunggu Approval Admin'
+    });
+    if (!saved) return;
 
     triggerToast(
       'Pengajuan UJ Terkirim',
@@ -756,7 +708,7 @@ export default function App() {
   };
 
   // Tahap 3 -> 4: Supir input timbang kosong & isi pabrik asal + foto struk
-  const handleDriverSubmitOriginScale = (shipment) => {
+  const handleDriverSubmitOriginScale = async (shipment) => {
     const form = driverForms[shipment.id] || {};
     const tara = Number(form.tara ?? shipment.taraWeight ?? 7400);
     const bruto = Number(form.bruto ?? 22500);
@@ -772,26 +724,30 @@ export default function App() {
 
     const nettoMuat = bruto - tara;
     const sjNumber = `SJ/EPI/2612/0${Math.floor(90 + Math.random() * 9)}`;
-    const originPhoto =
-      form.photoName ||
-      `struk_timbang_pabrik_${shipment.plateNumber.replace(/\s+/g, '')}.jpg`;
+    const uploaded = await uploadShipmentProofs(shipment, [
+      {
+        key: 'originPhoto',
+        kind: 'origin-scale',
+        file: form.photoFile,
+        existingPath: shipment.originPhoto,
+        label: 'foto struk timbang pabrik asal'
+      }
+    ]);
+    if (!uploaded) return;
 
-    setShipments((prev) =>
-      prev.map((s) =>
-        s.id === shipment.id
-          ? {
-              ...s,
-              stage: 4,
-              taraWeight: tara,
-              brutoWeight: bruto,
-              nettoMuat,
-              sjNumber,
-              loadDate: '6-Des',
-              originPhoto
-            }
-          : s
-      )
-    );
+    const saved = await saveShipmentPatch(shipment, {
+      stage: 4,
+      taraWeight: tara,
+      brutoWeight: bruto,
+      nettoMuat,
+      sjNumber,
+      loadDate: new Date().toISOString().slice(0, 10),
+      originPhoto: uploaded.paths.originPhoto
+    });
+    if (!saved) {
+      await uploaded.cleanup().catch(() => {});
+      return;
+    }
 
     triggerToast(
       'Surat Jalan Terbit & Berangkat',
@@ -811,30 +767,32 @@ export default function App() {
   };
 
   // Tahap 4 -> 5: Supir input timbang bongkar tujuan + foto struk
-  const handleDriverSubmitDestinationScale = (shipment) => {
+  const handleDriverSubmitDestinationScale = async (shipment) => {
     const form = driverForms[shipment.id] || {};
     const nettoBongkar = Number(
       form.bongkar ?? Math.round((shipment.nettoMuat || 14000) * 0.95)
     );
-    const qcPct = Number(form.qcPct ?? 3.5);
-    const unloadPhoto =
-      form.unloadPhotoName ||
-      `struk_bongkar_${shipment.plateNumber.replace(/\s+/g, '')}.jpg`;
+    const uploaded = await uploadShipmentProofs(shipment, [
+      {
+        key: 'unloadPhoto',
+        kind: 'destination-scale',
+        file: form.unloadPhotoFile,
+        existingPath: shipment.unloadPhoto,
+        label: 'foto struk timbang tujuan'
+      }
+    ]);
+    if (!uploaded) return;
 
-    setShipments((prev) =>
-      prev.map((s) =>
-        s.id === shipment.id
-          ? {
-              ...s,
-              stage: 5,
-              nettoBongkar,
-              qcDeductionPct: qcPct,
-              unloadDate: '6-Des',
-              unloadPhoto
-            }
-          : s
-      )
-    );
+    const saved = await saveShipmentPatch(shipment, {
+      stage: 5,
+      nettoBongkar,
+      unloadDate: new Date().toISOString().slice(0, 10),
+      unloadPhoto: uploaded.paths.unloadPhoto
+    });
+    if (!saved) {
+      await uploaded.cleanup().catch(() => {});
+      return;
+    }
 
     triggerToast(
       'Bukti Bongkar Terkirim',
@@ -857,7 +815,6 @@ export default function App() {
   // HANDLERS KENDALA DI JALAN (PECAH BAN / MOGOK / DANA DARURAT)
   // ==========================================================================
   const openIncidentModal = (shipment) => {
-    const cleanPlate = shipment.plateNumber.replace(/\s+/g, '');
     setIncidentForm({
       category: shipment.incident?.category || 'Pecah Ban',
       location: shipment.incident?.location || 'KM 68 Jalur Lintas Serang',
@@ -867,15 +824,15 @@ export default function App() {
       notes:
         shipment.incident?.notes ||
         'Ban belakang kanan pecah, sedang bongkar di bengkel ban terdekat.',
-      damagePhotoName:
-        shipment.incident?.damagePhoto || `foto_ban_pecah_${cleanPlate}.jpg`,
-      receiptPhotoName:
-        shipment.incident?.receiptPhoto || `nota_bengkel_${cleanPlate}.jpg`
+      damagePhotoName: shipment.incident?.damagePhoto?.split('/').pop() || '',
+      damagePhotoFile: null,
+      receiptPhotoName: shipment.incident?.receiptPhoto?.split('/').pop() || '',
+      receiptPhotoFile: null
     });
     setIncidentModalShipment(shipment);
   };
 
-  const handleSubmitIncident = (e) => {
+  const handleSubmitIncident = async (e) => {
     e.preventDefault();
     if (!incidentModalShipment) return;
 
@@ -884,6 +841,26 @@ export default function App() {
         ? 0
         : Math.max(0, Number(incidentForm.costAmount) || 0);
 
+    const uploaded = await uploadShipmentProofs(incidentModalShipment, [
+      {
+        key: 'damagePhoto',
+        kind: 'incident-damage',
+        file: incidentForm.damagePhotoFile,
+        existingPath: incidentModalShipment.incident?.damagePhoto,
+        label: 'foto kerusakan',
+        required: true
+      },
+      {
+        key: 'receiptPhoto',
+        kind: 'incident-receipt',
+        file: incidentForm.receiptPhotoFile,
+        existingPath: incidentModalShipment.incident?.receiptPhoto,
+        label: 'foto nota atau bon bengkel',
+        required: costAmount > 0
+      }
+    ]);
+    if (!uploaded) return;
+
     const newIncident = {
       status: 'active',
       category: incidentForm.category,
@@ -891,18 +868,20 @@ export default function App() {
       handlingType: incidentForm.handlingType,
       costAmount,
       notes: incidentForm.notes.trim() || 'Kendala operasional di perjalanan.',
-      damagePhoto: incidentForm.damagePhotoName,
-      receiptPhoto: incidentForm.receiptPhotoName,
+      damagePhoto: uploaded.paths.damagePhoto,
+      receiptPhoto: uploaded.paths.receiptPhoto,
       reportedAt: 'Baru saja',
       fundStatus:
         costAmount > 0 ? 'Menunggu Approval Admin' : 'Tanpa Biaya Tambahan'
     };
 
-    setShipments((prev) =>
-      prev.map((s) =>
-        s.id === incidentModalShipment.id ? { ...s, incident: newIncident } : s
-      )
-    );
+    const saved = await saveShipmentPatch(incidentModalShipment, {
+      incident: newIncident
+    });
+    if (!saved) {
+      await uploaded.cleanup().catch(() => {});
+      return;
+    }
 
     const plate = incidentModalShipment.plateNumber;
     const driverName = incidentModalShipment.driverName;
@@ -926,6 +905,25 @@ export default function App() {
       }`,
       category: 'EMERGENCY'
     });
+  };
+
+  const handleResolveIncident = async (shipmentId) => {
+    const shipment = shipments.find((item) => item.id === shipmentId);
+    if (!shipment?.incident) return;
+
+    const saved = await saveShipmentPatch(shipment, {
+      incident: {
+        ...shipment.incident,
+        status: 'resolved',
+        resolvedAt: new Date().toISOString()
+      }
+    });
+    if (!saved) return;
+
+    triggerToast(
+      'Kendala Ditutup',
+      `${shipment.incident.category} ditandai selesai dan tersimpan ke tugas.`
+    );
   };
 
   // ==========================================================================
@@ -1396,7 +1394,23 @@ export default function App() {
 
             {/* Isi Konten HP Supir */}
             <div className="flex-1 p-4 space-y-4 overflow-y-auto pb-24">
-              {driverTab === 'riwayat' ? (
+              {shipmentsError ? (
+                <div className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-xs text-rose-800">
+                  <p className="font-bold">Data tugas belum tersambung</p>
+                  <p className="mt-1">{shipmentsError}</p>
+                  <button
+                    type="button"
+                    onClick={() => window.location.reload()}
+                    className="mt-3 rounded-lg bg-rose-700 px-3 py-2 font-bold text-white"
+                  >
+                    Coba Lagi
+                  </button>
+                </div>
+              ) : shipmentsLoading ? (
+                <div className="rounded-2xl border border-slate-200 bg-white p-6 text-center text-xs text-slate-500">
+                  Memuat tugas dari server…
+                </div>
+              ) : driverTab === 'riwayat' ? (
                 <>
                   <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
                     Riwayat Ritase Selesai ({driverCompletedTasks.length})
@@ -1460,10 +1474,11 @@ export default function App() {
                   const scaleForm = driverForms[s.id] || {
                     tara: s.taraWeight || 7400,
                     bruto: 22500,
-                    photoName: `struk_timbang_pabrik_${s.plateNumber.replace(/\s+/g, '')}.jpg`,
+                    photoName: s.originPhoto?.split('/').pop() || '',
+                    photoFile: null,
                     bongkar: Math.round((s.nettoMuat || 14000) * 0.95),
-                    qcPct: 3.5,
-                    unloadPhotoName: `struk_bongkar_${s.plateNumber.replace(/\s+/g, '')}.jpg`
+                    unloadPhotoName: s.unloadPhoto?.split('/').pop() || '',
+                    unloadPhotoFile: null
                   };
                   const liveNettoMuat = Math.max(
                     0,
@@ -1709,7 +1724,7 @@ export default function App() {
                             </label>
                             <div className="flex items-center justify-between px-3 py-2 rounded-xl border border-dashed border-blue-400 bg-blue-50/40">
                               <span className="font-mono text-[11px] text-slate-700 truncate">
-                                {scaleForm.photoName}
+                                {scaleForm.photoName || 'Belum pilih foto'}
                               </span>
                               <label className="text-blue-700 font-bold cursor-pointer shrink-0 ml-2 flex items-center gap-1">
                                 <Icon name="camera" className="w-3.5 h-3.5" />
@@ -1718,14 +1733,13 @@ export default function App() {
                                   type="file"
                                   accept="image/*"
                                   className="hidden"
-                                  onChange={(e) =>
-                                    updateDriverFormField(
-                                      s.id,
-                                      'photoName',
-                                      e.target.files?.[0]?.name ||
-                                        scaleForm.photoName
-                                    )
-                                  }
+                                  onChange={(e) => {
+                                    const file = e.target.files?.[0];
+                                    if (!file) return;
+                                    updateDriverFormField(s.id, 'photoFile', file);
+                                    updateDriverFormField(s.id, 'photoName', file.name);
+                                    e.currentTarget.value = '';
+                                  }}
                                 />
                               </label>
                             </div>
@@ -1791,7 +1805,7 @@ export default function App() {
                             </label>
                             <div className="flex items-center justify-between px-3 py-2 rounded-xl border border-dashed border-emerald-400 bg-emerald-50/40">
                               <span className="font-mono text-[11px] text-slate-700 truncate">
-                                {scaleForm.unloadPhotoName}
+                                {scaleForm.unloadPhotoName || 'Belum pilih foto'}
                               </span>
                               <label className="text-emerald-700 font-bold cursor-pointer shrink-0 ml-2 flex items-center gap-1">
                                 <Icon name="camera" className="w-3.5 h-3.5" />
@@ -1800,14 +1814,13 @@ export default function App() {
                                   type="file"
                                   accept="image/*"
                                   className="hidden"
-                                  onChange={(e) =>
-                                    updateDriverFormField(
-                                      s.id,
-                                      'unloadPhotoName',
-                                      e.target.files?.[0]?.name ||
-                                        scaleForm.unloadPhotoName
-                                    )
-                                  }
+                                  onChange={(e) => {
+                                    const file = e.target.files?.[0];
+                                    if (!file) return;
+                                    updateDriverFormField(s.id, 'unloadPhotoFile', file);
+                                    updateDriverFormField(s.id, 'unloadPhotoName', file.name);
+                                    e.currentTarget.value = '';
+                                  }}
                                 />
                               </label>
                             </div>
@@ -2038,7 +2051,7 @@ export default function App() {
                   </label>
                   <div className="flex items-center justify-between px-2.5 py-2 rounded-xl border border-dashed border-rose-400 bg-rose-50/60">
                     <span className="font-mono text-[10px] text-rose-900 truncate">
-                      {incidentForm.damagePhotoName}
+                      {incidentForm.damagePhotoName || 'Belum pilih foto'}
                     </span>
                     <label className="text-rose-700 font-extrabold cursor-pointer shrink-0 ml-1">
                       Pilih
@@ -2046,13 +2059,16 @@ export default function App() {
                         type="file"
                         accept="image/*"
                         className="hidden"
-                        onChange={(e) =>
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          if (!file) return;
                           setIncidentForm((prev) => ({
                             ...prev,
-                            damagePhotoName:
-                              e.target.files?.[0]?.name || prev.damagePhotoName
-                          }))
-                        }
+                            damagePhotoName: file.name,
+                            damagePhotoFile: file
+                          }));
+                          e.currentTarget.value = '';
+                        }}
                       />
                     </label>
                   </div>
@@ -2063,7 +2079,7 @@ export default function App() {
                   </label>
                   <div className="flex items-center justify-between px-2.5 py-2 rounded-xl border border-dashed border-amber-400 bg-amber-50/60">
                     <span className="font-mono text-[10px] text-amber-900 truncate">
-                      {incidentForm.receiptPhotoName}
+                      {incidentForm.receiptPhotoName || 'Belum pilih foto'}
                     </span>
                     <label className="text-amber-700 font-extrabold cursor-pointer shrink-0 ml-1">
                       Pilih
@@ -2071,13 +2087,16 @@ export default function App() {
                         type="file"
                         accept="image/*"
                         className="hidden"
-                        onChange={(e) =>
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          if (!file) return;
                           setIncidentForm((prev) => ({
                             ...prev,
-                            receiptPhotoName:
-                              e.target.files?.[0]?.name || prev.receiptPhotoName
-                          }))
-                        }
+                            receiptPhotoName: file.name,
+                            receiptPhotoFile: file
+                          }));
+                          e.currentTarget.value = '';
+                        }}
                       />
                     </label>
                   </div>
