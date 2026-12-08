@@ -9,9 +9,9 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['pwa-192x192.png', 'pwa-512x512.png'],
       manifest: {
-        name: 'EPI Logistics TMS — Admin & Driver App',
-        short_name: 'EPI TMS',
-        description: 'Aplikasi Manajemen Transportasi & Armada EPI Logistics (Admin & Supir)',
+        name: 'EPI Logistics TMS — Driver App',
+        short_name: 'EPI Driver',
+        description: 'Aplikasi Operasional Supir Armada EPI Logistics',
         theme_color: '#0f172a',
         background_color: '#f8fafc',
         display: 'standalone',
