@@ -149,6 +149,21 @@ const Icon = ({ name, className = 'w-4 h-4' }) => {
           <circle cx="12" cy="12" r="3" />
         </svg>
       );
+    case 'lock':
+      return (
+        <svg {...props}>
+          <rect x="3" y="11" width="18" height="11" rx="2" />
+          <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+        </svg>
+      );
+    case 'logout':
+      return (
+        <svg {...props}>
+          <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+          <path d="m16 17 5-5-5-5" />
+          <path d="M21 12H9" />
+        </svg>
+      );
     case 'wrench':
       return (
         <svg {...props}>
@@ -403,7 +418,17 @@ const formatNumber = (val) => Number(val || 0).toLocaleString('id-ID');
 // KOMPONEN UTAMA APLIKASI
 // ============================================================================
 export default function App() {
-  const [selectedDriverPlate, setSelectedDriverPlate] = useState('BG 8374 ON');
+  const [authenticatedDriver, setAuthenticatedDriver] = useState(() => {
+    const savedPhone = window.localStorage.getItem('epi-driver-phone');
+    return DRIVER_ACCOUNTS.find((driver) => driver.phone === savedPhone) || null;
+  });
+  const [selectedDriverPlate, setSelectedDriverPlate] = useState(
+    () => authenticatedDriver?.plate || DRIVER_ACCOUNTS[0].plate
+  );
+  const [loginPhone, setLoginPhone] = useState('');
+  const [loginPassword, setLoginPassword] = useState('');
+  const [showLoginPassword, setShowLoginPassword] = useState(false);
+  const [loginError, setLoginError] = useState('');
   const [driverTab, setDriverTab] = useState('tugas'); // 'tugas' | 'riwayat'
 
   // Data Transaksi Armada
@@ -489,6 +514,34 @@ export default function App() {
     }, 3600);
   };
 
+  const handleDriverLogin = (event) => {
+    event.preventDefault();
+    const normalizedPhone = loginPhone.replace(/[^0-9]/g, '');
+    const driver = DRIVER_ACCOUNTS.find(
+      (account) => account.phone.replace(/[^0-9]/g, '') === normalizedPhone
+    );
+
+    // Akun dan kata sandi demo untuk prototipe; autentikasi produksi perlu backend.
+    if (!driver || loginPassword !== '123456') {
+      setLoginError('Nomor HP atau password tidak sesuai. Periksa kembali data Anda.');
+      return;
+    }
+
+    window.localStorage.setItem('epi-driver-phone', driver.phone);
+    setAuthenticatedDriver(driver);
+    setSelectedDriverPlate(driver.plate);
+    setLoginError('');
+    setLoginPassword('');
+  };
+
+  const handleDriverLogout = () => {
+    window.localStorage.removeItem('epi-driver-phone');
+    setAuthenticatedDriver(null);
+    setLoginPhone('');
+    setLoginPassword('');
+    setLoginError('');
+  };
+
   const dispatchPushNotification = ({
     targetRole,
     targetPlate,
@@ -529,7 +582,9 @@ export default function App() {
     setActivePushBanner(null);
     setShowNotificationLog(false);
 
-    if (notif.targetPlate) setSelectedDriverPlate(notif.targetPlate);
+    if (notif.targetPlate === authenticatedDriver?.plate) {
+      setSelectedDriverPlate(notif.targetPlate);
+    }
     setDriverTab('tugas');
   };
 
@@ -783,6 +838,112 @@ export default function App() {
   // ==========================================================================
   // RENDER UI
   // ==========================================================================
+  if (!authenticatedDriver) {
+    return (
+      <div className="min-h-screen bg-slate-950 text-white font-sans antialiased relative overflow-hidden">
+        <div className="absolute -top-32 -right-24 w-[28rem] h-[28rem] rounded-full bg-emerald-500/10 blur-3xl" />
+        <div className="absolute -bottom-40 -left-24 w-[32rem] h-[32rem] rounded-full bg-amber-400/10 blur-3xl" />
+        <div className="relative min-h-screen max-w-7xl mx-auto px-5 py-8 sm:px-8 lg:px-12 flex flex-col">
+          <header className="flex items-center gap-3">
+            <div className="w-11 h-11 rounded-2xl bg-amber-400 text-slate-950 flex items-center justify-center shadow-lg shadow-amber-400/10">
+              <Icon name="truck" className="w-6 h-6" />
+            </div>
+            <div className="leading-tight">
+              <span className="block font-black tracking-wide text-sm">EPI LOGISTICS</span>
+              <span className="block mt-1 text-[10px] text-slate-400 uppercase tracking-[0.22em]">Driver portal</span>
+            </div>
+          </header>
+
+          <main className="flex-1 grid lg:grid-cols-2 items-center gap-12 lg:gap-20 py-12 lg:py-16">
+            <section className="max-w-xl">
+              <div className="inline-flex items-center gap-2 rounded-full border border-emerald-400/20 bg-emerald-400/10 px-3 py-1.5 text-xs font-bold text-emerald-300">
+                <span className="w-2 h-2 rounded-full bg-emerald-400" />
+                Portal khusus pengemudi
+              </div>
+              <h1 className="mt-6 text-4xl sm:text-5xl lg:text-6xl font-black tracking-tight leading-[1.08]">
+                Perjalanan kerja,
+                <span className="block text-amber-400">lebih terkendali.</span>
+              </h1>
+              <p className="mt-5 max-w-lg text-slate-400 text-base sm:text-lg leading-relaxed">
+                Masuk untuk melihat tugas pengiriman, memperbarui status perjalanan, dan mengirim bukti timbang langsung dari ponsel.
+              </p>
+              <div className="mt-9 hidden sm:flex items-center gap-4 text-sm text-slate-300">
+                <div className="flex -space-x-2">
+                  {['D', 'H', 'B'].map((initial, index) => (
+                    <span key={initial} className={`w-9 h-9 rounded-full border-2 border-slate-950 flex items-center justify-center text-xs font-extrabold ${index === 1 ? 'bg-emerald-500 text-slate-950' : 'bg-slate-700 text-white'}`}>{initial}</span>
+                  ))}
+                </div>
+                <span><strong className="text-white">Aman & mudah</strong><br />di setiap ritase</span>
+              </div>
+            </section>
+
+            <section className="w-full max-w-md mx-auto lg:mx-0 lg:justify-self-end">
+              <div className="rounded-[2rem] border border-white/10 bg-white/[0.06] p-6 sm:p-8 shadow-2xl shadow-black/30 backdrop-blur-xl">
+                <div className="mb-7">
+                  <p className="text-xs font-extrabold uppercase tracking-[0.18em] text-amber-400">Selamat datang</p>
+                  <h2 className="mt-2 text-2xl font-extrabold">Masuk ke akun driver</h2>
+                  <p className="mt-2 text-sm text-slate-400">Gunakan nomor HP dan password yang terdaftar.</p>
+                </div>
+
+                <form onSubmit={handleDriverLogin} className="space-y-5">
+                  <div>
+                    <label htmlFor="driver-phone" className="mb-2 block text-sm font-semibold text-slate-200">No. HP</label>
+                    <div className="flex items-center rounded-xl border border-white/10 bg-slate-900/80 transition focus-within:border-emerald-400 focus-within:ring-2 focus-within:ring-emerald-400/20">
+                      <input
+                        id="driver-phone"
+                        type="tel"
+                        inputMode="tel"
+                        autoComplete="username"
+                        value={loginPhone}
+                        onChange={(event) => { setLoginPhone(event.target.value); setLoginError(''); }}
+                        placeholder="08xx xxxx xxxx"
+                        className="w-full bg-transparent px-3 py-3.5 text-sm text-white placeholder:text-slate-600 outline-none"
+                        required
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label htmlFor="driver-password" className="mb-2 block text-sm font-semibold text-slate-200">Password</label>
+                    <div className="flex items-center rounded-xl border border-white/10 bg-slate-900/80 transition focus-within:border-emerald-400 focus-within:ring-2 focus-within:ring-emerald-400/20">
+                      <Icon name="lock" className="ml-4 w-4 h-4 shrink-0 text-slate-500" />
+                      <input
+                        id="driver-password"
+                        type={showLoginPassword ? 'text' : 'password'}
+                        autoComplete="current-password"
+                        value={loginPassword}
+                        onChange={(event) => { setLoginPassword(event.target.value); setLoginError(''); }}
+                        placeholder="Masukkan password"
+                        className="w-full bg-transparent px-3 py-3.5 text-sm text-white placeholder:text-slate-600 outline-none"
+                        required
+                      />
+                      <button type="button" onClick={() => setShowLoginPassword((visible) => !visible)} className="mr-3 rounded-lg p-1.5 text-slate-400 hover:text-white" aria-label={showLoginPassword ? 'Sembunyikan password' : 'Tampilkan password'}>
+                        <Icon name="eye" className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+
+                  {loginError && <p role="alert" className="rounded-xl border border-rose-400/20 bg-rose-400/10 px-3.5 py-3 text-sm text-rose-300">{loginError}</p>}
+
+                  <button type="submit" className="w-full rounded-xl bg-amber-400 px-4 py-3.5 text-sm font-extrabold text-slate-950 shadow-lg shadow-amber-400/10 transition hover:bg-amber-300 focus:outline-none focus:ring-2 focus:ring-amber-200 focus:ring-offset-2 focus:ring-offset-slate-900">
+                    Masuk <span className="ml-1" aria-hidden="true">→</span>
+                  </button>
+                </form>
+
+                <div className="mt-6 flex items-start gap-2.5 rounded-xl border border-white/10 bg-slate-900/50 p-3.5 text-xs leading-relaxed text-slate-400">
+                  <Icon name="shield" className="mt-0.5 w-4 h-4 shrink-0 text-emerald-400" />
+                  <span>Akses aman untuk akun driver terdaftar. Hubungi admin kantor jika Anda lupa password.</span>
+                </div>
+                <p className="mt-4 text-center text-[11px] text-slate-500">Mode demo: password akun driver <span className="font-mono text-slate-300">123456</span></p>
+              </div>
+              <p className="mt-5 text-center text-xs text-slate-500">© EPI Logistics • Driver App</p>
+            </section>
+          </main>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-slate-100 text-slate-800 font-sans antialiased">
       {/* ==================================================================== */}
@@ -905,19 +1066,12 @@ export default function App() {
               </div>
             </div>
 
-            <div className="flex items-center gap-1.5 bg-slate-800 border border-slate-700 rounded-xl px-2.5 py-1.5">
-              <span className="text-[11px] text-amber-400 font-bold">Akun:</span>
-              <select
-                value={selectedDriverPlate}
-                onChange={(e) => setSelectedDriverPlate(e.target.value)}
-                className="bg-transparent text-xs font-bold text-white focus:outline-none cursor-pointer"
-              >
-                {DRIVER_ACCOUNTS.map((d) => (
-                  <option key={d.plate} value={d.plate} className="bg-slate-900">
-                    {d.name} — {d.plate}
-                  </option>
-                ))}
-              </select>
+            <div className="flex items-center gap-2 bg-slate-800 border border-slate-700 rounded-xl px-3 py-1.5">
+              <span className="w-2 h-2 rounded-full bg-emerald-400" />
+              <div className="leading-tight">
+                <span className="block text-xs font-bold text-white">{activeDriverAccount.name}</span>
+                <span className="block text-[10px] text-slate-400">{activeDriverAccount.plate}</span>
+              </div>
             </div>
           </div>
 
@@ -951,6 +1105,15 @@ export default function App() {
                   {unreadCount}
                 </span>
               )}
+            </button>
+            <button
+              type="button"
+              onClick={handleDriverLogout}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-700 text-xs font-bold text-slate-300 hover:bg-slate-800 hover:text-white transition cursor-pointer"
+              aria-label="Keluar dari akun"
+            >
+              <Icon name="logout" className="w-4 h-4" />
+              <span className="hidden sm:inline">Keluar</span>
             </button>
           </div>
         </div>
