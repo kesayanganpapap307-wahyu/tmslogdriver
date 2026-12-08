@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
+import { supabase, supabaseConfigured } from './lib/supabase.js';
 
 // ============================================================================
 // KOMPONEN IKON SVG MANDIRI (Mencegah error import eksternal / layar putih)
@@ -201,13 +202,6 @@ const Icon = ({ name, className = 'w-4 h-4' }) => {
 // ============================================================================
 // DATA AWAL SUPIR & SHIPMENT (SESUAI DOKUMEN PT. CARITA UFUK TIMUR -> PT PKP)
 // ============================================================================
-const DRIVER_ACCOUNTS = [
-  { plate: 'BG 8374 ON', name: 'Pak Dedi', phone: '0812-7890-1122' },
-  { plate: 'BG 8894 OG', name: 'Pak Hendra', phone: '0813-6655-4433' },
-  { plate: 'BG 8895 OG', name: 'Pak Budi', phone: '0852-9988-7766' },
-  { plate: 'BG 8702 DR', name: 'Pak Agus', phone: '0821-3344-5566' }
-];
-
 // Tahap:
 // 1 = Order Muat Dijadwalkan (Giliran Supir ajukan UJ)
 // 2 = UJ Diajukan (Giliran Admin/Kasir cairkan UJ)
@@ -413,21 +407,44 @@ const INITIAL_NOTIFICATIONS = [
 
 const formatRupiah = (val) => 'Rp ' + Number(val || 0).toLocaleString('id-ID');
 const formatNumber = (val) => Number(val || 0).toLocaleString('id-ID');
+const toE164IndonesianPhone = (value) => {
+  const digits = value.replace(/[^0-9]/g, '');
+  if (digits.startsWith('0')) return `+62${digits.slice(1)}`;
+  if (digits.startsWith('62')) return `+${digits}`;
+  if (digits.startsWith('8')) return `+62${digits}`;
+  return `+${digits}`;
+};
+const normalizePhoneForMatch = (value) => {
+  const digits = String(value || '').replace(/[^0-9]/g, '');
+  return digits.startsWith('62') ? `0${digits.slice(2)}` : digits;
+};
+const driverFromAuthUser = (user) => {
+  const metadata = user?.app_metadata || {};
+  if (metadata.role !== 'driver' || !metadata.driver_profile_id) return null;
+  const phone = metadata.phone || user.phone || '';
+  const assignedShipment = INITIAL_SHIPMENTS.find(
+    (shipment) =>
+      normalizePhoneForMatch(shipment.driverPhone) === normalizePhoneForMatch(phone)
+  );
+  return {
+    id: metadata.driver_profile_id,
+    name: metadata.driver_name || 'Supir',
+    phone,
+    plate: assignedShipment?.plateNumber || ''
+  };
+};
 
 // ============================================================================
 // KOMPONEN UTAMA APLIKASI
 // ============================================================================
 export default function App() {
-  const [authenticatedDriver, setAuthenticatedDriver] = useState(() => {
-    const savedPhone = window.localStorage.getItem('epi-driver-phone');
-    return DRIVER_ACCOUNTS.find((driver) => driver.phone === savedPhone) || null;
-  });
-  const [selectedDriverPlate, setSelectedDriverPlate] = useState(
-    () => authenticatedDriver?.plate || DRIVER_ACCOUNTS[0].plate
-  );
+  const [authenticatedDriver, setAuthenticatedDriver] = useState(null);
+  const [authLoading, setAuthLoading] = useState(supabaseConfigured);
+  const [selectedDriverPlate, setSelectedDriverPlate] = useState('');
   const [loginPhone, setLoginPhone] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
   const [showLoginPassword, setShowLoginPassword] = useState(false);
+  const [loginLoading, setLoginLoading] = useState(false);
   const [loginError, setLoginError] = useState('');
   const [driverTab, setDriverTab] = useState('tugas'); // 'tugas' | 'riwayat'
 
@@ -449,6 +466,65 @@ export default function App() {
   // PWA Install Prompt
   const [deferredPrompt, setDeferredPrompt] = useState(null);
   const [isStandalone, setIsStandalone] = useState(false);
+
+  useEffect(() => {
+    if (!supabase) return undefined;
+
+    let isMounted = true;
+    const loadDriverProfile = async (user) => {
+      if (!user) {
+        if (isMounted) {
+          setAuthenticatedDriver(null);
+          setSelectedDriverPlate('');
+        }
+        return;
+      }
+
+      const driver = driverFromAuthUser(user);
+      if (!driver) {
+        if (isMounted) {
+          setLoginError('Akun ini bukan akun driver yang dibuat oleh aplikasi admin.');
+          setAuthenticatedDriver(null);
+          setSelectedDriverPlate('');
+        }
+        await supabase.auth.signOut();
+        return;
+      }
+
+      if (!isMounted) return;
+      setAuthenticatedDriver(driver);
+      setSelectedDriverPlate(driver.plate);
+    };
+
+    supabase.auth.getSession()
+      .then(async ({ data, error }) => {
+        if (error && isMounted) {
+          setLoginError('Sesi Supabase tidak dapat diperiksa. Silakan coba masuk kembali.');
+        }
+        await loadDriverProfile(data?.session?.user);
+      })
+      .catch(() => {
+        if (isMounted) {
+          setLoginError('Supabase tidak dapat dijangkau. Periksa koneksi lalu coba lagi.');
+        }
+      })
+      .finally(() => {
+        if (isMounted) setAuthLoading(false);
+      });
+
+    const { data: authListener } = supabase.auth.onAuthStateChange((event) => {
+      if (event === 'SIGNED_OUT' && isMounted) {
+        setAuthenticatedDriver(null);
+        setSelectedDriverPlate('');
+        setAuthLoading(false);
+      }
+    });
+
+    return () => {
+      isMounted = false;
+      authListener.subscription.unsubscribe();
+    };
+  }, []);
 
   useEffect(() => {
     const checkStandalone =
@@ -514,29 +590,51 @@ export default function App() {
     }, 3600);
   };
 
-  const handleDriverLogin = (event) => {
+  const handleDriverLogin = async (event) => {
     event.preventDefault();
-    const normalizedPhone = loginPhone.replace(/[^0-9]/g, '');
-    const driver = DRIVER_ACCOUNTS.find(
-      (account) => account.phone.replace(/[^0-9]/g, '') === normalizedPhone
-    );
-
-    // Akun dan kata sandi demo untuk prototipe; autentikasi produksi perlu backend.
-    if (!driver || loginPassword !== '123456') {
-      setLoginError('Nomor HP atau password tidak sesuai. Periksa kembali data Anda.');
+    setLoginError('');
+    if (!supabase) {
+      setLoginError('Supabase belum dikonfigurasi. Isi VITE_SUPABASE_URL dan VITE_SUPABASE_PUBLISHABLE_KEY di file .env.local.');
       return;
     }
 
-    window.localStorage.setItem('epi-driver-phone', driver.phone);
-    setAuthenticatedDriver(driver);
-    setSelectedDriverPlate(driver.plate);
-    setLoginError('');
-    setLoginPassword('');
+    setLoginLoading(true);
+    try {
+      const { data, error } = await supabase.auth.signInWithPassword({
+        phone: toE164IndonesianPhone(loginPhone),
+        password: loginPassword
+      });
+      if (error) throw error;
+
+      const driver = driverFromAuthUser(data.user);
+      if (!driver) {
+        await supabase.auth.signOut();
+        setLoginError('Akun ini bukan akun driver yang dibuat oleh aplikasi admin.');
+        return;
+      }
+
+      setAuthenticatedDriver(driver);
+      setSelectedDriverPlate(driver.plate);
+      setDriverTab('tugas');
+      setLoginPassword('');
+    } catch {
+      setLoginError('No. HP atau password salah, atau akun driver belum aktif.');
+    } finally {
+      setLoginLoading(false);
+    }
   };
 
-  const handleDriverLogout = () => {
-    window.localStorage.removeItem('epi-driver-phone');
+  const handleDriverLogout = async () => {
+    if (supabase) {
+      const { error } = await supabase.auth.signOut();
+      if (error) {
+        triggerToast('Gagal Keluar', 'Koneksi Supabase bermasalah. Coba keluar kembali.', 'rose');
+        return;
+      }
+    }
     setAuthenticatedDriver(null);
+    setSelectedDriverPlate('');
+    setDriverTab('tugas');
     setLoginPhone('');
     setLoginPassword('');
     setLoginError('');
@@ -596,12 +694,7 @@ export default function App() {
   // ==========================================================================
   // DATA DERIVED / KPI CALCULATIONS
   // ==========================================================================
-  const activeDriverAccount = useMemo(
-    () =>
-      DRIVER_ACCOUNTS.find((d) => d.plate === selectedDriverPlate) ||
-      DRIVER_ACCOUNTS[0],
-    [selectedDriverPlate]
-  );
+  const activeDriverAccount = authenticatedDriver;
 
   const driverActiveTasks = useMemo(
     () =>
@@ -838,6 +931,17 @@ export default function App() {
   // ==========================================================================
   // RENDER UI
   // ==========================================================================
+  if (authLoading) {
+    return (
+      <div className="min-h-screen bg-slate-950 text-white flex items-center justify-center font-sans">
+        <div className="flex items-center gap-3 text-sm text-slate-300" role="status">
+          <span className="w-5 h-5 rounded-full border-2 border-slate-600 border-t-amber-400 animate-spin" />
+          Memeriksa sesi driver…
+        </div>
+      </div>
+    );
+  }
+
   if (!authenticatedDriver) {
     return (
       <div className="min-h-screen bg-slate-950 text-white font-sans antialiased relative overflow-hidden">
@@ -923,10 +1027,15 @@ export default function App() {
                     </div>
                   </div>
 
+                  {!supabaseConfigured && (
+                    <p role="status" className="rounded-xl border border-amber-400/20 bg-amber-400/10 px-3.5 py-3 text-xs leading-relaxed text-amber-200">
+                      Supabase belum dikonfigurasi. Isi URL proyek dan publishable key di <code className="font-mono">.env.local</code>, lalu jalankan ulang aplikasi.
+                    </p>
+                  )}
                   {loginError && <p role="alert" className="rounded-xl border border-rose-400/20 bg-rose-400/10 px-3.5 py-3 text-sm text-rose-300">{loginError}</p>}
 
-                  <button type="submit" className="w-full rounded-xl bg-amber-400 px-4 py-3.5 text-sm font-extrabold text-slate-950 shadow-lg shadow-amber-400/10 transition hover:bg-amber-300 focus:outline-none focus:ring-2 focus:ring-amber-200 focus:ring-offset-2 focus:ring-offset-slate-900">
-                    Masuk <span className="ml-1" aria-hidden="true">→</span>
+                  <button type="submit" disabled={loginLoading} className="w-full rounded-xl bg-amber-400 px-4 py-3.5 text-sm font-extrabold text-slate-950 shadow-lg shadow-amber-400/10 transition hover:bg-amber-300 disabled:cursor-wait disabled:opacity-60 focus:outline-none focus:ring-2 focus:ring-amber-200 focus:ring-offset-2 focus:ring-offset-slate-900">
+                    {loginLoading ? 'Memeriksa…' : <>Masuk <span className="ml-1" aria-hidden="true">→</span></>}
                   </button>
                 </form>
 
@@ -934,7 +1043,7 @@ export default function App() {
                   <Icon name="shield" className="mt-0.5 w-4 h-4 shrink-0 text-emerald-400" />
                   <span>Akses aman untuk akun driver terdaftar. Hubungi admin kantor jika Anda lupa password.</span>
                 </div>
-                <p className="mt-4 text-center text-[11px] text-slate-500">Mode demo: password akun driver <span className="font-mono text-slate-300">123456</span></p>
+                <p className="mt-4 text-center text-[11px] text-slate-500">Dilindungi Supabase Auth</p>
               </div>
               <p className="mt-5 text-center text-xs text-slate-500">© EPI Logistics • Driver App</p>
             </section>
@@ -1070,7 +1179,7 @@ export default function App() {
               <span className="w-2 h-2 rounded-full bg-emerald-400" />
               <div className="leading-tight">
                 <span className="block text-xs font-bold text-white">{activeDriverAccount.name}</span>
-                <span className="block text-[10px] text-slate-400">{activeDriverAccount.plate}</span>
+                <span className="block text-[10px] text-slate-400">{activeDriverAccount.plate || 'Armada belum ditetapkan'}</span>
               </div>
             </div>
           </div>
@@ -1275,7 +1384,7 @@ export default function App() {
                       {activeDriverAccount.name}
                     </h2>
                     <p className="text-xs font-mono text-slate-300">
-                      Armada: {activeDriverAccount.plate}
+                      Armada: {activeDriverAccount.plate || 'Belum ditetapkan'}
                     </p>
                   </div>
                 </div>
@@ -1294,7 +1403,7 @@ export default function App() {
                   </h3>
                   {driverCompletedTasks.length === 0 ? (
                     <div className="bg-white rounded-2xl p-6 text-center border border-slate-200 text-xs text-slate-500">
-                      Belum ada ritase selesai untuk armada {activeDriverAccount.plate}.
+                      Belum ada ritase selesai untuk armada {activeDriverAccount.plate || 'Anda'}.
                     </div>
                   ) : (
                     driverCompletedTasks.map((t) => (
@@ -1342,7 +1451,7 @@ export default function App() {
                   </h3>
                   <p className="text-xs text-slate-500 leading-relaxed">
                     Tidak ada antrean muat aktif untuk unit{' '}
-                    <strong>{activeDriverAccount.plate}</strong>. Silakan tunggu jadwal order baru dari Admin Kantor.
+                    <strong>{activeDriverAccount.plate || 'akun Anda'}</strong>. Silakan tunggu jadwal order baru dari Admin Kantor.
                   </p>
                 </div>
               ) : (
