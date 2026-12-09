@@ -1030,6 +1030,27 @@ export default function App() {
   // ==========================================================================
   // RENDER UI
   // ==========================================================================
+  const toastBanner = toast ? (
+    <div className="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-5 sm:bottom-5 z-[105] sm:max-w-sm bg-slate-900 text-white rounded-2xl shadow-xl border border-slate-700 p-3.5 flex items-start gap-3">
+      <div
+        className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 mt-0.5 ${
+          toast.tone === 'rose'
+            ? 'bg-rose-500/20 text-rose-400'
+            : 'bg-emerald-500/20 text-emerald-400'
+        }`}
+      >
+        <Icon
+          name={toast.tone === 'rose' ? 'alert' : 'check'}
+          className="w-4 h-4"
+        />
+      </div>
+      <div className="text-xs">
+        <p className="font-bold text-white">{toast.title}</p>
+        <p className="text-slate-300 mt-0.5 leading-relaxed">{toast.message}</p>
+      </div>
+    </div>
+  ) : null;
+
   if (authLoading) {
     return (
       <div className="min-h-screen bg-slate-950 text-white flex items-center justify-center font-sans">
@@ -1136,6 +1157,17 @@ export default function App() {
                   <button type="submit" disabled={loginLoading} className="w-full rounded-xl bg-amber-400 px-4 py-3.5 text-sm font-extrabold text-slate-950 shadow-lg shadow-amber-400/10 transition hover:bg-amber-300 disabled:cursor-wait disabled:opacity-60 focus:outline-none focus:ring-2 focus:ring-amber-200 focus:ring-offset-2 focus:ring-offset-slate-900">
                     {loginLoading ? 'Memeriksa…' : <>Masuk <span className="ml-1" aria-hidden="true">→</span></>}
                   </button>
+
+                  {!isStandalone && (
+                    <button
+                      type="button"
+                      onClick={handleInstallPwa}
+                      className="w-full py-3 rounded-xl border border-white/15 bg-white/10 hover:bg-white/15 text-white font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer"
+                    >
+                      <Icon name="smartphone" className="w-4 h-4 text-amber-400" />
+                      <span>Install Aplikasi Driver (PWA)</span>
+                    </button>
+                  )}
                 </form>
 
                 <div className="mt-6 flex items-start gap-2.5 rounded-xl border border-white/10 bg-slate-900/50 p-3.5 text-xs leading-relaxed text-slate-400">
@@ -1148,6 +1180,7 @@ export default function App() {
             </section>
           </main>
         </div>
+        {toastBanner}
       </div>
     );
   }
@@ -1234,26 +1267,7 @@ export default function App() {
       {/* ==================================================================== */}
       {/* TOAST STATUS KONFIRMASI BAWAH                                        */}
       {/* ==================================================================== */}
-      {toast && (
-        <div className="fixed bottom-5 right-5 z-[105] max-w-sm bg-slate-900 text-white rounded-2xl shadow-xl border border-slate-700 p-3.5 flex items-start gap-3">
-          <div
-            className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 mt-0.5 ${
-              toast.tone === 'rose'
-                ? 'bg-rose-500/20 text-rose-400'
-                : 'bg-emerald-500/20 text-emerald-400'
-            }`}
-          >
-            <Icon
-              name={toast.tone === 'rose' ? 'alert' : 'check'}
-              className="w-4 h-4"
-            />
-          </div>
-          <div className="text-xs">
-            <p className="font-bold text-white">{toast.title}</p>
-            <p className="text-slate-300 mt-0.5 leading-relaxed">{toast.message}</p>
-          </div>
-        </div>
-      )}
+      {toastBanner}
 
       {/* ==================================================================== */}
       {/* TOP BAR: APLIKASI KHUSUS SUPIR & NOTIFICATION BELL                   */}
