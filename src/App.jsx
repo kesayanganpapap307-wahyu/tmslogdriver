@@ -9,6 +9,11 @@ import {
   supabaseConfigured,
   uploadShipmentProof
 } from './lib/supabase.js';
+import {
+  getPushPermission,
+  subscribeToWebPush,
+  sendWebPushNotification
+} from './lib/push.js';
 
 // ============================================================================
 // KOMPONEN IKON SVG MANDIRI (Mencegah error import eksternal / layar putih)
@@ -227,6 +232,7 @@ const driverFromAuthUser = (user) => {
   const phone = metadata.phone || user.phone || '';
   return {
     id: metadata.driver_profile_id,
+    authUserId: user.id,
     name: metadata.driver_name || 'Supir',
     phone,
     plate: ''
@@ -265,9 +271,10 @@ export default function App() {
   // Toast kecil bawah
   const [toast, setToast] = useState(null);
 
-  // PWA Install Prompt
+  // PWA Install Prompt & Web Push Permission
   const [deferredPrompt, setDeferredPrompt] = useState(null);
   const [isStandalone, setIsStandalone] = useState(false);
+  const [pushPermission, setPushPermission] = useState(() => getPushPermission());
 
   useEffect(() => {
     if (!supabase) return undefined;
@@ -335,6 +342,18 @@ export default function App() {
 
   useEffect(() => {
     if (!supabase || !authenticatedDriver) return undefined;
+
+    if (getPushPermission() === 'granted' && authenticatedDriver.authUserId) {
+      subscribeToWebPush({
+        supabase,
+        userId: authenticatedDriver.authUserId,
+        role: 'driver',
+        phone: authenticatedDriver.phone,
+        requestPermission: false
+      }).then((res) => {
+        if (res?.ok) setPushPermission('granted');
+      });
+    }
 
     let active = true;
     const matchesDriver = (row) =>
@@ -455,6 +474,37 @@ export default function App() {
       window.removeEventListener('appinstalled', onAppInstalled);
     };
   }, []);
+
+  const handleEnablePush = async () => {
+    if (!authenticatedDriver?.authUserId) return;
+    const res = await subscribeToWebPush({
+      supabase,
+      userId: authenticatedDriver.authUserId,
+      role: 'driver',
+      phone: authenticatedDriver.phone,
+      requestPermission: true
+    });
+    const nextPerm = getPushPermission();
+    setPushPermission(nextPerm);
+    if (res.ok) {
+      triggerToast(
+        'Notifikasi HP Aktif',
+        'Anda akan menerima pemberitahuan meski aplikasi sedang ditutup.'
+      );
+    } else if (nextPerm === 'denied') {
+      triggerToast(
+        'Izin Notifikasi Ditolak',
+        'Aktifkan izin Notifikasi di pengaturan browser/HP untuk situs ini.',
+        'rose'
+      );
+    } else {
+      triggerToast(
+        'Gagal Mengaktifkan Notif',
+        res.reason || 'Browser belum mendukung Web Push.',
+        'rose'
+      );
+    }
+  };
 
   const handleInstallPwa = async () => {
     if (deferredPrompt) {
@@ -593,6 +643,13 @@ export default function App() {
             );
           }
         });
+      sendWebPushNotification({
+        supabase,
+        targetRole: 'admin',
+        targetPlate,
+        title,
+        message
+      });
     }
     if (pushBannerEnabled && targetRole === 'driver') {
       setActivePushBanner(newItem);
@@ -1234,6 +1291,17 @@ export default function App() {
               <span className="w-2 h-2 rounded-full bg-emerald-400" />
               Sinkronisasi Real-Time Aktif
             </span>
+
+            {pushPermission !== 'granted' && pushPermission !== 'unsupported' && (
+              <button
+                type="button"
+                onClick={handleEnablePush}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-extrabold transition-all cursor-pointer"
+              >
+                <Icon name="bell" className="w-3.5 h-3.5" />
+                <span>Aktifkan Notif</span>
+              </button>
+            )}
 
             {!isStandalone && (
               <button
