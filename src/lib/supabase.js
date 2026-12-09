@@ -82,6 +82,18 @@ export const mapShipmentPatchToDb = (patch) => ({
   updated_at: new Date().toISOString()
 });
 
+export const mapNotificationFromDb = (notification) => ({
+  id: notification.id,
+  targetRole: notification.target_role,
+  targetPlate: notification.target_plate,
+  targetLabel: notification.target_label,
+  title: notification.title,
+  message: notification.message,
+  timestamp: notification.timestamp_label,
+  category: notification.category || 'INFO',
+  read: Boolean(notification.read)
+});
+
 export const mapNotificationToDb = (notification) => ({
   id: notification.id,
   target_role: notification.targetRole,

@@ -1,5 +1,6 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import {
+  mapNotificationFromDb,
   mapNotificationToDb,
   mapShipmentFromDb,
   mapShipmentPatchToDb,
@@ -259,6 +260,7 @@ export default function App() {
   const [activePushBanner, setActivePushBanner] = useState(null);
   const [showNotificationLog, setShowNotificationLog] = useState(false);
   const [notificationLogs, setNotificationLogs] = useState([]);
+  const driverPlatesRef = useRef(new Set());
 
   // Toast kecil bawah
   const [toast, setToast] = useState(null);
@@ -351,8 +353,28 @@ export default function App() {
         );
       } else {
         const rows = (data || []).map(mapShipmentFromDb);
+        driverPlatesRef.current = new Set(
+          rows.map((r) => r.plateNumber).filter(Boolean)
+        );
         setShipments(rows);
         setSelectedDriverPlate(rows[0]?.plateNumber || '');
+
+        const { data: notifData } = await supabase
+          .from('notifications')
+          .select('*')
+          .eq('target_role', 'driver')
+          .order('created_at', { ascending: false })
+          .limit(50);
+
+        if (active && notifData) {
+          const filteredNotifs = notifData
+            .map(mapNotificationFromDb)
+            .filter(
+              (n) =>
+                !n.targetPlate || driverPlatesRef.current.has(n.targetPlate)
+            );
+          setNotificationLogs(filteredNotifs);
+        }
       }
       setShipmentsLoading(false);
     };
@@ -373,6 +395,7 @@ export default function App() {
         }
         if (!matchesDriver(payload.new)) return;
         const row = mapShipmentFromDb(payload.new);
+        if (row.plateNumber) driverPlatesRef.current.add(row.plateNumber);
         setShipments((current) => {
           const exists = current.some((item) => item.id === row.id);
           if (payload.eventType === 'INSERT') {
@@ -383,6 +406,24 @@ export default function App() {
             : [row, ...current];
         });
         setSelectedDriverPlate((current) => current || row.plateNumber);
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'notifications' }, (payload) => {
+        if (payload.eventType === 'INSERT') {
+          const row = mapNotificationFromDb(payload.new);
+          if (row.targetRole !== 'driver') return;
+          if (row.targetPlate && !driverPlatesRef.current.has(row.targetPlate)) {
+            return;
+          }
+          setNotificationLogs((prev) =>
+            prev.some((n) => n.id === row.id) ? prev : [row, ...prev]
+          );
+          setActivePushBanner(row);
+        } else if (payload.eventType === 'UPDATE') {
+          const row = mapNotificationFromDb(payload.new);
+          setNotificationLogs((prev) =>
+            prev.map((n) => (n.id === row.id ? row : n))
+          );
+        }
       })
       .subscribe();
 
@@ -562,6 +603,9 @@ export default function App() {
     setNotificationLogs((prev) =>
       prev.map((n) => (n.id === notif.id ? { ...n, read: true } : n))
     );
+    if (supabase && notif?.id) {
+      supabase.from('notifications').update({ read: true }).eq('id', notif.id);
+    }
     setActivePushBanner(null);
     setShowNotificationLog(false);
 
