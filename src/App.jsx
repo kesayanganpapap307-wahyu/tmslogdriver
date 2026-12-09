@@ -1160,13 +1160,15 @@ export default function App() {
               >
                 Tutup
               </button>
-              <button
-                type="button"
-                onClick={() => handleNotificationJump(activePushBanner)}
-                className="px-3.5 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold cursor-pointer"
-              >
-                Buka Sekarang
-              </button>
+              {activePushBanner.targetRole === 'driver' && (
+                <button
+                  type="button"
+                  onClick={() => handleNotificationJump(activePushBanner)}
+                  className="px-3.5 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold cursor-pointer"
+                >
+                  Buka Sekarang
+                </button>
+              )}
             </div>
           </div>
         </div>
