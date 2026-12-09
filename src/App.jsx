@@ -594,7 +594,7 @@ export default function App() {
           }
         });
     }
-    if (pushBannerEnabled) {
+    if (pushBannerEnabled && targetRole === 'driver') {
       setActivePushBanner(newItem);
     }
   };
