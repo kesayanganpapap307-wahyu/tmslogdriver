@@ -2124,13 +2124,16 @@ export default function App() {
                   </label>
                   <input
                     type="number"
+                    inputMode="numeric"
+                    placeholder="0"
                     value={incidentForm.costAmount}
-                    onChange={(e) =>
+                    onChange={(e) => {
+                      const raw = e.target.value;
                       setIncidentForm((prev) => ({
                         ...prev,
-                        costAmount: Number(e.target.value) || 0
-                      }))
-                    }
+                        costAmount: raw === '' ? '' : raw.replace(/^0+(?=\d)/, '')
+                      }));
+                    }}
                     min={0}
                     step={5000}
                     className="w-full px-3 py-2 rounded-xl border border-slate-300 font-mono font-extrabold text-rose-700"
