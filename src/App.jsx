@@ -1321,7 +1321,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={handleInstallPwa}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold transition-all cursor-pointer"
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-extrabold transition-all cursor-pointer"
               >
                 <Icon name="smartphone" className="w-3.5 h-3.5" />
                 <span>Install App</span>
