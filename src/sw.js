@@ -10,7 +10,7 @@ precacheAndRoute(self.__WB_MANIFEST);
 
 self.addEventListener('push', (event) => {
   let payload = {
-    title: 'EPI Driver App',
+    title: 'Hari Logistics Driver',
     body: 'Ada pembaruan tugas baru dari Admin.',
     url: '/'
   };

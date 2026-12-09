@@ -514,7 +514,7 @@ export default function App() {
         setDeferredPrompt(null);
         triggerToast(
           'Aplikasi Diinstall',
-          'EPI TMS sedang dipasang ke perangkat Anda.'
+          'Hari Logistics sedang dipasang ke perangkat Anda.'
         );
       }
       return;
@@ -1073,7 +1073,7 @@ export default function App() {
               <Icon name="truck" className="w-6 h-6" />
             </div>
             <div className="leading-tight">
-              <span className="block font-black tracking-wide text-sm">EPI LOGISTICS</span>
+              <span className="block font-black tracking-wide text-sm">HARI LOGISTICS</span>
               <span className="block mt-1 text-[10px] text-slate-400 uppercase tracking-[0.22em]">Driver portal</span>
             </div>
           </header>
@@ -1176,7 +1176,7 @@ export default function App() {
                 </div>
                 <p className="mt-4 text-center text-[11px] text-slate-500">Dilindungi Supabase Auth</p>
               </div>
-              <p className="mt-5 text-center text-xs text-slate-500">© EPI Logistics • Driver App</p>
+              <p className="mt-5 text-center text-xs text-slate-500">© Hari Logistics • Driver App</p>
             </section>
           </main>
         </div>
@@ -1218,7 +1218,7 @@ export default function App() {
                 <div className="text-xs space-y-1">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span className="font-extrabold uppercase tracking-wider text-[10px] text-emerald-400">
-                      EPI LOGISTICS PWA
+                      HARI LOGISTICS PWA
                     </span>
                     <span className="text-slate-400">•</span>
                     <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white/10 text-amber-300">
@@ -1282,7 +1282,7 @@ export default function App() {
               </div>
               <div className="leading-tight">
                 <span className="text-xs font-extrabold tracking-tight text-white block">
-                  EPI DRIVER
+                  HARI LOGISTICS
                 </span>
                 <span className="text-[10px] text-amber-400 font-bold block">
                   Aplikasi Supir
@@ -1504,7 +1504,7 @@ export default function App() {
                   </div>
                   <div>
                     <span className="text-[10px] uppercase tracking-wider text-amber-400 font-bold">
-                      EPI Driver App
+                      Hari Logistics Driver
                     </span>
                     <h2 className="text-base font-bold leading-tight">
                       {activeDriverAccount.name}
