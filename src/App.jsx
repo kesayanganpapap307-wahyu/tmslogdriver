@@ -1162,10 +1162,19 @@ export default function App() {
                     <button
                       type="button"
                       onClick={handleInstallPwa}
-                      className="w-full py-3 rounded-xl border border-white/15 bg-white/10 hover:bg-white/15 text-white font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer"
+                      className="w-full py-4 px-5 rounded-2xl border-2 border-amber-400/60 bg-amber-400/15 hover:bg-amber-400/25 text-white flex items-center justify-center gap-3.5 shadow-lg shadow-amber-400/10 transition cursor-pointer"
                     >
-                      <Icon name="smartphone" className="w-4 h-4 text-amber-400" />
-                      <span>Install Aplikasi Driver (PWA)</span>
+                      <span className="w-10 h-10 rounded-xl bg-amber-400 text-slate-950 flex items-center justify-center shrink-0">
+                        <Icon name="smartphone" className="w-5 h-5" />
+                      </span>
+                      <span className="text-left">
+                        <span className="block text-base font-extrabold leading-tight">
+                          Install Aplikasi Driver
+                        </span>
+                        <span className="block text-xs font-medium text-amber-200/80 mt-0.5">
+                          Pasang di layar utama HP (PWA)
+                        </span>
+                      </span>
                     </button>
                   )}
                 </form>
